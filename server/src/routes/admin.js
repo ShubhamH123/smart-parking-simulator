@@ -134,11 +134,14 @@ router.post("/slots/:slotId/release", async (req, res, next) => {
 router.get("/database", async (_req, res, next) => {
   try {
     const db = mongoose.connection.db;
-    let dbPath = "unknown";
+    const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+    let dbPath = isProd ? "hidden in production" : "unknown";
     let mongoVersion = "unknown";
     try {
-      const cmd = await db.admin().command({ getCmdLineOpts: 1 });
-      dbPath = cmd?.parsed?.storage?.dbPath || "unknown";
+      if (!isProd) {
+        const cmd = await db.admin().command({ getCmdLineOpts: 1 });
+        dbPath = cmd?.parsed?.storage?.dbPath || "unknown";
+      }
       const info = await db.admin().command({ buildInfo: 1 });
       mongoVersion = info?.version || "unknown";
     } catch {

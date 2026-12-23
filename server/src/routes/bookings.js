@@ -1,4 +1,5 @@
 import { Router } from "express";
+import mongoose from "mongoose";
 import { z } from "zod";
 import { Booking } from "../models/Booking.js";
 import { Slot } from "../models/Slot.js";
@@ -118,6 +119,9 @@ router.post("/", requireAuth, async (req, res, next) => {
 // Cancel an active booking (owner or admin) and release its slot
 router.delete("/:id", requireAuth, async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ error: "Invalid booking ID" });
+    }
     const booking = await Booking.findById(req.params.id);
     if (!booking) return res.status(404).json({ error: "Booking not found" });
     const isOwner = String(booking.userId) === String(req.user._id);
