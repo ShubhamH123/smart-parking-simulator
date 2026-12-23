@@ -11,8 +11,9 @@ import iotRoutes from "./routes/iot.js";
 import parkingRoutes from "./routes/parking.js";
 
 const isServerless = Boolean(process.env.VERCEL);
+const isHosted = Boolean(process.env.VERCEL || process.env.RENDER || process.env.NODE_ENV === "production");
 
-if (!process.env.JWT_SECRET && !isServerless) {
+if (!process.env.JWT_SECRET && !isHosted) {
   console.error("Missing JWT_SECRET in server/.env");
   process.exit(1);
 }
@@ -73,7 +74,7 @@ app.get("/api/health", (_req, res) => {
     status: "ok",
     timestamp: Date.now(),
     configured: {
-      mongodb: Boolean(process.env.MONGODB_URI || !isServerless),
+      mongodb: Boolean(process.env.MONGODB_URI || !isHosted),
       jwt: Boolean(process.env.JWT_SECRET),
     },
   });
@@ -108,16 +109,28 @@ app.use((err, _req, res, _next) => {
 });
 
 if (!isServerless) {
-  connectDB()
-    .then(() => {
-      app.listen(port, () => {
-        console.log(`SmartPark API listening on http://localhost:${port}`);
-      });
-    })
-    .catch((err) => {
-      console.error("Failed to connect to MongoDB:", err.message);
-      process.exit(1);
+  if (isHosted) {
+    // Bind immediately on hosted platforms (e.g. Render) so /api/health passes while DB warms up
+    app.listen(port, "0.0.0.0", () => {
+      console.log(`SmartPark API listening on port ${port}`);
     });
+    if (process.env.MONGODB_URI) {
+      connectDB().catch((err) => {
+        console.error("Initial MongoDB connection failed (will retry on request):", err.message);
+      });
+    }
+  } else {
+    connectDB()
+      .then(() => {
+        app.listen(port, () => {
+          console.log(`SmartPark API listening on http://localhost:${port}`);
+        });
+      })
+      .catch((err) => {
+        console.error("Failed to connect to MongoDB:", err.message);
+        process.exit(1);
+      });
+  }
 }
 
 export default app;

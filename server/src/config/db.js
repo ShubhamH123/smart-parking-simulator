@@ -6,7 +6,8 @@ const globalCache = globalThis.__smartParkMongo ?? { conn: null, promise: null, 
 globalThis.__smartParkMongo = globalCache;
 
 export async function connectDB() {
-  const uri = process.env.MONGODB_URI || (process.env.VERCEL ? "" : "mongodb://127.0.0.1:27017/smart_parking");
+  const isHosted = Boolean(process.env.VERCEL || process.env.RENDER || process.env.NODE_ENV === "production");
+  const uri = process.env.MONGODB_URI || (isHosted ? "" : "mongodb://127.0.0.1:27017/smart_parking");
   if (!uri) {
     throw new Error("MONGODB_URI environment variable is not set");
   }
